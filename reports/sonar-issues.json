@@ -1,14 +1,88 @@
 {
-  "total": 3,
+  "total": 5,
   "p": 1,
   "ps": 500,
   "paging": {
     "pageIndex": 1,
     "pageSize": 500,
-    "total": 3
+    "total": 5
   },
-  "effortTotal": 9,
+  "effortTotal": 19,
   "issues": [
+    {
+      "key": "d3ba82d3-f643-4d42-b4b6-bb0081c5a173",
+      "rule": "javascript:S3403",
+      "severity": "MAJOR",
+      "component": "shine-notes:client/src/useDialog.js",
+      "project": "shine-notes",
+      "hash": "ff7611b7392aa60283c2753b04316365",
+      "textRange": {
+        "startLine": 54,
+        "endLine": 54,
+        "startOffset": 33,
+        "endOffset": 36
+      },
+      "flows": [
+        {
+          "locations": [
+            {
+              "component": "shine-notes:client/src/useDialog.js",
+              "textRange": {
+                "startLine": 54,
+                "endLine": 54,
+                "startOffset": 10,
+                "endOffset": 32
+              },
+              "msgFormattings": []
+            }
+          ]
+        },
+        {
+          "locations": [
+            {
+              "component": "shine-notes:client/src/useDialog.js",
+              "textRange": {
+                "startLine": 54,
+                "endLine": 54,
+                "startOffset": 37,
+                "endOffset": 45
+              },
+              "msgFormattings": []
+            }
+          ]
+        }
+      ],
+      "resolution": "FIXED",
+      "status": "CLOSED",
+      "message": "Remove this \"===\" check; it will always be false. Did you mean to use \"==\"?",
+      "effort": "5min",
+      "debt": "5min",
+      "author": "",
+      "tags": [
+        "type-dependent"
+      ],
+      "creationDate": "2026-12-05T02:02:07+0400",
+      "updateDate": "2026-12-05T02:03:18+0400",
+      "closeDate": "2026-12-05T02:03:18+0400",
+      "type": "BUG",
+      "scope": "MAIN",
+      "quickFixAvailable": true,
+      "messageFormattings": [],
+      "codeVariants": [],
+      "cleanCodeAttribute": "LOGICAL",
+      "cleanCodeAttributeCategory": "INTENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "issueStatus": "FIXED",
+      "prioritizedRule": false,
+      "fromSonarQubeUpdate": false,
+      "internalTags": [],
+      "linkedTicketStatus": "NOT_LINKED"
+    },
     {
       "key": "0741a4f8-8ca7-4fc5-8294-322359628efb",
       "rule": "javascript:S9011",
@@ -148,6 +222,80 @@
       "fromSonarQubeUpdate": false,
       "internalTags": [],
       "linkedTicketStatus": "NOT_LINKED"
+    },
+    {
+      "key": "bfe482c0-a80d-487f-8a52-f4b6b6818931",
+      "rule": "javascript:S3403",
+      "severity": "MAJOR",
+      "component": "shine-notes:client/src/useDialog.js",
+      "project": "shine-notes",
+      "hash": "7eb7589da931b3d8575a805720f2d3a9",
+      "textRange": {
+        "startLine": 59,
+        "endLine": 59,
+        "startOffset": 32,
+        "endOffset": 35
+      },
+      "flows": [
+        {
+          "locations": [
+            {
+              "component": "shine-notes:client/src/useDialog.js",
+              "textRange": {
+                "startLine": 59,
+                "endLine": 59,
+                "startOffset": 9,
+                "endOffset": 31
+              },
+              "msgFormattings": []
+            }
+          ]
+        },
+        {
+          "locations": [
+            {
+              "component": "shine-notes:client/src/useDialog.js",
+              "textRange": {
+                "startLine": 59,
+                "endLine": 59,
+                "startOffset": 36,
+                "endOffset": 40
+              },
+              "msgFormattings": []
+            }
+          ]
+        }
+      ],
+      "resolution": "FIXED",
+      "status": "CLOSED",
+      "message": "Remove this \"===\" check; it will always be false. Did you mean to use \"==\"?",
+      "effort": "5min",
+      "debt": "5min",
+      "author": "",
+      "tags": [
+        "type-dependent"
+      ],
+      "creationDate": "2026-11-08T18:00:57+0400",
+      "updateDate": "2026-12-05T02:02:07+0400",
+      "closeDate": "2026-12-05T02:02:07+0400",
+      "type": "BUG",
+      "scope": "MAIN",
+      "quickFixAvailable": true,
+      "messageFormattings": [],
+      "codeVariants": [],
+      "cleanCodeAttribute": "LOGICAL",
+      "cleanCodeAttributeCategory": "INTENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "RELIABILITY",
+          "severity": "MEDIUM"
+        }
+      ],
+      "issueStatus": "FIXED",
+      "prioritizedRule": false,
+      "fromSonarQubeUpdate": false,
+      "internalTags": [],
+      "linkedTicketStatus": "NOT_LINKED"
     }
   ],
   "components": [
@@ -165,6 +313,14 @@
       "qualifier": "TRK",
       "name": "Shine Notes App",
       "longName": "Shine Notes App"
+    },
+    {
+      "key": "shine-notes:client/src/useDialog.js",
+      "enabled": true,
+      "qualifier": "FIL",
+      "name": "useDialog.js",
+      "longName": "client/src/useDialog.js",
+      "path": "client/src/useDialog.js"
     }
   ],
   "facets": []

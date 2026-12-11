@@ -1,5 +1,42 @@
 # Verification status
 
+## Final local checks — December 5, 2026
+
+This section supersedes older pending statuses below.
+
+- Updated dependencies: clean installation succeeded, npm audit reports zero vulnerabilities at verification time.
+- 22 backend + 21 frontend tests passed (43 total). Typecheck and production build passed. Backend line coverage 89.21%; frontend 79.81%.
+- Real MySQL integration passed December 5; only its temporary accounts were cleaned. Latest subsequent change is confined to the focus hook and extra SQL unit tests.
+- Fresh actual SonarQube task processed successfully: quality gate OK; 81.8% new-code coverage, 81.5% overall, zero open findings, zero duplication. See reports/SONAR-RESULT.md.
+- Real browser acceptance: signup, returning login/logout, heading persistence, cancel/discard, keyboard focus wraps both directions, delete/restore, actual JSON export and re-import as new copies. Mobile 390x844 editor/dashboard inspected; tablet 768px layout measured without document overflow. Default viewport restored. No warning/error console entries captured during exercised flows.
+- Acceptance used a new isolated example.test account. Its two test notes remain in that isolated account; no real user notes were changed. Not every formatting/browser/OS combination was tested.
+- Secret check on 41 candidate source/document files: local private .env not tracked and no match for configured private password or common private-key/Sonar-token patterns. This is not exhaustive secret detection.
+- Core assigned features and local acceptance are verified. Optional Socket.IO remains absent. Latest fixes are local and uncommitted/unpushed. No new PR, deployment or portal submission occurred.
+- The local review package is a source snapshot, not the GitHub submission. Synchronize the final verified files to the repository only after owner authorization. Recheck startup and the repository before planned January submission.
+
+
+## Latest verification — December 5, 2026
+
+- Refreshed the locked dependency tree with patched glob, minimatch, cross-spawn and ws overrides. Clean installation succeeded. npm audit reported zero vulnerabilities at verification time; see reports/dependency-audit.json. This is a point-in-time advisory check.
+- After the clean install: checked-JavaScript typecheck passed, production build passed, 18 backend and 21 frontend tests passed, and real MySQL integration passed. Test accounts created by the integration script were cleaned up.
+- Browser core-flow verification from December 2 remains recorded below. Fresh responsive/backup browser acceptance is still outstanding after this dependency refresh.
+- The December 2 SonarQube attempt produced no saved final analysis task/result. Historical November 9 evidence must not be presented as a scan of the current source. Local SonarQube restarted December 5; fresh analysis is waiting for local login and scanner authentication.
+- No GitHub push, new PR, deployment or portal submission occurred. Latest changes remain local. Final package is not yet refreshed; do not submit the old ZIP.
+
+
+## Current local verification — December 2, 2026
+
+This section supersedes older status statements below; historical results are retained.
+
+- Assigned specification supplied by the user on December 2: React, Node.js, MySQL, Pino, Mocha/Chai, Jest, SonarQube and Git. It does not explicitly mandate converting JavaScript to TypeScript. Pagination and PostgreSQL/Prisma are not mandatory in that supplied specification.
+- Current local checks passed: typecheck, production build, 18 backend tests and 21 frontend tests (39 total). Line coverage: backend 85.68%; frontend 78.93%. Type checking uses checked JavaScript/JSDoc; this is not a TypeScript migration.
+- Real MySQL integration passed: registration, rich text, persistence, private ownership, update, logout/login, Trash/restore and transactional import. That script cleaned only its own temporary accounts.
+- Fresh browser check: isolated signup and dashboard redirect; bold rich-text creation; reload and formatting persistence; title update; delete to Trash; logout and returning login. Only an isolated acceptance account was used. Responsive/tablet, backup UI and every formatting combination were not rechecked in this run.
+- Fresh SonarQube analysis remains blocked on local SonarQube login. The November 9 gate result does not verify the current source.
+- Latest local changes are uncommitted and unpushed. Earlier PR #1 was approved and merged; this does not mean the current changes have been reviewed. No new push or portal submission was performed.
+- A final requirement-by-requirement source audit, current dependency audit, updated final package and fresh scan result remain necessary before claiming submission readiness. No guarantee of zero defects is made.
+
+
 Last checked November 9, 2026. Latest update: 17 backend + 15 frontend tests passed (32 total), production build passed, and real MySQL checks now include Trash/restore and transactional import. Frontend line coverage: 81.70%; backend: 84.34%. Older sections below preserve historical results. A new SonarQube scan of the changed source is pending.
 
 ## Passed

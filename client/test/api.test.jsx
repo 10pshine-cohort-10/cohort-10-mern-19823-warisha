@@ -1,9 +1,12 @@
 import { api } from "../src/api";
+/** @type {jest.Mock<Promise<Partial<Response>>,Parameters<typeof fetch>>} */
+const fetchMock = jest.fn();
 beforeEach(() => {
-  global.fetch = jest.fn();
+  fetchMock.mockReset();
+  global.fetch = /** @type {typeof fetch} */ (fetchMock);
 });
 test("sends credentials and returns response data", async () => {
-  fetch.mockResolvedValue({
+  fetchMock.mockResolvedValue({
     status: 200,
     ok: true,
     json: async () => ({ notes: [] }),
@@ -15,11 +18,11 @@ test("sends credentials and returns response data", async () => {
   );
 });
 test("handles a no-content response without reading JSON", async () => {
-  fetch.mockResolvedValue({ status: 204 });
+  fetchMock.mockResolvedValue({ status: 204 });
   expect(await api("/notes/1", { method: "DELETE" })).toBeNull();
 });
 test("preserves unauthorized status and safe server message", async () => {
-  fetch.mockResolvedValue({
+  fetchMock.mockResolvedValue({
     status: 401,
     ok: false,
     json: async () => ({ error: "Please sign in." }),
@@ -30,9 +33,9 @@ test("preserves unauthorized status and safe server message", async () => {
   });
 });
 test("gives useful errors for offline and non-JSON responses", async () => {
-  fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
   await expect(api("/notes")).rejects.toThrow("Unable to reach the server");
-  fetch.mockResolvedValue({
+  fetchMock.mockResolvedValue({
     status: 502,
     json: async () => {
       throw new Error("HTML");
@@ -41,5 +44,17 @@ test("gives useful errors for offline and non-JSON responses", async () => {
   await expect(api("/notes")).rejects.toMatchObject({
     status: 502,
     message: expect.stringContaining("unexpected response"),
+  });
+});
+
+test("preserves HTTP 401 when the JSON error response is null", async () => {
+  fetchMock.mockResolvedValue({
+    ok: false,
+    status: 401,
+    json: async () => null,
+  });
+  await expect(api("/auth/me")).rejects.toMatchObject({
+    status: 401,
+    message: "Request failed.",
   });
 });

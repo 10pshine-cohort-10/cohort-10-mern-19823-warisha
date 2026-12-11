@@ -39,28 +39,41 @@ const note = z.object({
   content: z.string().max(100000),
 });
 function cleanContent(content) {
-return sanitizeHtml(content, {
-      allowedTags: [
-        "p",
-        "br",
-        "strong",
-        "em",
-        "s",
-        "ul",
-        "ol",
-        "li",
-        "blockquote",
-        "h2",
-        "h3",
-        "code",
-        "pre",
-        "hr",
-      ],
-      allowedAttributes: {},
-    });
+  return sanitizeHtml(content, {
+    allowedTags: [
+      "p",
+      "br",
+      "strong",
+      "em",
+      "s",
+      "ul",
+      "ol",
+      "li",
+      "blockquote",
+      "h2",
+      "h3",
+      "code",
+      "pre",
+      "hr",
+    ],
+    allowedAttributes: {},
+  });
 }
 const digest = (token) => createHash("sha256").update(token).digest("hex");
+const canonicalContent = (content) =>
+  z.string().max(100000).parse(cleanContent(content));
 const idParam = z.coerce.number().int().positive().safe();
+/** @param {import("express").RequestHandler} handler @returns {import("express").RequestHandler} */
+function asyncRoute(handler) {
+  return async (req, res, next) => {
+    try {
+      await handler(req, res, next);
+    } catch (error) {
+      next(error);
+    }
+  };
+}
+/** @param {{repository:import("../../types.js").Repository,logger?:import("pino").Logger,origin?:string,production?:boolean}} options */
 export function createApp({
   repository,
   logger = pino(),
@@ -99,6 +112,11 @@ export function createApp({
     legacyHeaders: false,
     message: { error: "Too many sign-in attempts. Please try again later." },
   });
+  /** @param {import("express").Request} req @returns {import("../../types.js").User} */
+  const authenticatedUser = (req) => {
+    if (!req.user) throw new Error("Authenticated identity missing");
+    return req.user;
+  };
   const safeUser = ({ id, name, email }) => ({ id, name, email });
   async function newSession(res, user) {
     const token = randomBytes(32).toString("hex");
@@ -116,78 +134,103 @@ export function createApp({
       path: "/api",
     });
   }
+  /** @param {import("express").Request & {user?:import("../../types.js").User}} req @param {import("express").Response} res @param {import("express").NextFunction} next */
   async function requireUser(req, res, next) {
     const token = req.cookies.session;
     const user = token && (await repository.sessionUser(digest(token)));
     if (!user)
       return res.status(401).json({ error: "Please sign in to continue." });
     req.user = user;
+    res.set("Cache-Control", "no-store");
     next();
   }
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
-  app.post("/api/auth/signup", authLimit, async (req, res) => {
-    const data = signup.parse(req.body);
-    if (await repository.findUser(data.email))
-      return res
-        .status(409)
-        .json({ error: "An account with this email already exists." });
-    const password_hash = await bcrypt.hash(data.password, 12);
-    let user;
-    try {
-      user = await repository.createUser({ ...data, password_hash });
-    } catch (e) {
-      if (e.code === "ER_DUP_ENTRY")
+  app.post(
+    "/api/auth/signup",
+    authLimit,
+    asyncRoute(async (req, res) => {
+      const data = signup.parse(req.body);
+      if (await repository.findUser(data.email))
         return res
           .status(409)
           .json({ error: "An account with this email already exists." });
-      throw e;
-    }
-    await newSession(res, user);
-    logger.info({ userId: user.id, event: "signup" }, "User registered");
-    res.status(201).json({ user: safeUser(user) });
-  });
-  app.post("/api/auth/login", authLimit, async (req, res) => {
-    const data = login.parse(req.body);
-    const user = await repository.findUser(data.email);
-    const valid = await bcrypt.compare(
-      data.password,
-      user?.password_hash ||
-        "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW",
-    );
-    if (!user || !valid)
-      return res.status(401).json({ error: "Email or password is incorrect." });
-    if (req.cookies.session)
-      await repository.deleteSession(digest(req.cookies.session));
-    await newSession(res, user);
-    logger.info({ userId: user.id, event: "login" }, "User signed in");
-    res.json({ user: safeUser(user) });
-  });
-  app.post("/api/auth/logout", async (req, res) => {
-    if (req.cookies.session)
-      await repository.deleteSession(digest(req.cookies.session));
-    res.clearCookie("session", {
-      path: "/api",
-      httpOnly: true,
-      sameSite: "lax",
-      secure: production,
-    });
-    res.status(204).end();
-  });
-  app.get("/api/auth/me", requireUser, (req, res) =>
-    res.json({ user: safeUser(req.user) }),
+      const password_hash = await bcrypt.hash(data.password, 12);
+      let user;
+      try {
+        user = await repository.createUser({ ...data, password_hash });
+      } catch (e) {
+        if (e.code === "ER_DUP_ENTRY")
+          return res
+            .status(409)
+            .json({ error: "An account with this email already exists." });
+        throw e;
+      }
+      await newSession(res, user);
+      logger.info({ userId: user.id, event: "signup" }, "User registered");
+      res.status(201).json({ user: safeUser(user) });
+    }),
   );
-  app.get("/api/notes", requireUser, async (req, res) =>
-    res.json({ notes: await repository.listNotes(req.user.id) }),
+  app.post(
+    "/api/auth/login",
+    authLimit,
+    asyncRoute(async (req, res) => {
+      const data = login.parse(req.body);
+      const user = await repository.findUser(data.email);
+      const valid = await bcrypt.compare(
+        data.password,
+        user?.password_hash ||
+          "$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW",
+      );
+      if (!user || !valid)
+        return res
+          .status(401)
+          .json({ error: "Email or password is incorrect." });
+      if (req.cookies.session)
+        await repository.deleteSession(digest(req.cookies.session));
+      await newSession(res, user);
+      logger.info({ userId: user.id, event: "login" }, "User signed in");
+      res.json({ user: safeUser(user) });
+    }),
+  );
+  app.post(
+    "/api/auth/logout",
+    asyncRoute(async (req, res) => {
+      if (req.cookies.session)
+        await repository.deleteSession(digest(req.cookies.session));
+      res.clearCookie("session", {
+        path: "/api",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: production,
+      });
+      res.status(204).end();
+    }),
+  );
+  app.get("/api/auth/me", asyncRoute(requireUser), (req, res) =>
+    res.json({ user: safeUser(authenticatedUser(req)) }),
+  );
+  app.get(
+    "/api/notes",
+    asyncRoute(requireUser),
+    asyncRoute(async (req, res) =>
+      res.json({
+        notes: await repository.listNotes(authenticatedUser(req).id),
+      }),
+    ),
   );
   async function save(req, res) {
     const data = note.parse(req.body);
-    data.content = cleanContent(data.content);
+    data.content = canonicalContent(data.content);
     const id = req.params.id ? idParam.parse(req.params.id) : null;
-    const saved = await repository.saveNote(req.user.id, id, data);
+    const saved = await repository.saveNote(
+      authenticatedUser(req).id,
+      id,
+      data,
+    );
     if (!saved) return res.status(404).json({ error: "Note not found." });
     logger.info(
       {
-        userId: req.user.id,
+        userId: authenticatedUser(req).id,
         noteId: saved.id,
         event: id ? "note_updated" : "note_created",
       },
@@ -195,31 +238,79 @@ export function createApp({
     );
     res.status(id ? 200 : 201).json({ note: saved });
   }
-  app.get('/api/trash', requireUser, async (req,res) => res.json({notes:await repository.listTrash(req.user.id)}));
-  app.post('/api/notes/:id/restore', requireUser, async (req,res) => {
-    if (!(await repository.restoreNote(req.user.id,idParam.parse(req.params.id)))) return res.status(404).json({error:'Note not found.'});
-    logger.info({userId:req.user.id,event:'note_restored'},'Note restored');
-    res.status(204).end();
-  });
-  app.post('/api/notes/import', requireUser, async (req,res) => {
-    const data=z.object({format:z.literal('folio-notes-v1'),notes:z.array(note).min(1).max(100)}).parse(req.body);
-    const notes=data.notes.map(n=>({...n,content:cleanContent(n.content)}));
-    await repository.importNotes(req.user.id,notes);
-    logger.info({userId:req.user.id,event:'notes_imported',count:notes.length},'Notes imported');
-    res.status(201).json({count:notes.length});
-  });
-  app.post("/api/notes", requireUser, save);
-  app.put("/api/notes/:id", requireUser, save);
-  app.delete("/api/notes/:id", requireUser, async (req, res) => {
-    const id = idParam.parse(req.params.id);
-    if (!(await repository.deleteNote(req.user.id, id)))
-      return res.status(404).json({ error: "Note not found." });
-    logger.info(
-      { userId: req.user.id, noteId: id, event: "note_trashed" },
-      "Note moved to trash",
-    );
-    res.status(204).end();
-  });
+  app.get(
+    "/api/trash",
+    asyncRoute(requireUser),
+    asyncRoute(async (req, res) =>
+      res.json({
+        notes: await repository.listTrash(authenticatedUser(req).id),
+      }),
+    ),
+  );
+  app.post(
+    "/api/notes/:id/restore",
+    asyncRoute(requireUser),
+    asyncRoute(async (req, res) => {
+      if (
+        !(await repository.restoreNote(
+          authenticatedUser(req).id,
+          idParam.parse(req.params.id),
+        ))
+      )
+        return res.status(404).json({ error: "Note not found." });
+      logger.info(
+        { userId: authenticatedUser(req).id, event: "note_restored" },
+        "Note restored",
+      );
+      res.status(204).end();
+    }),
+  );
+  app.post(
+    "/api/notes/import",
+    asyncRoute(requireUser),
+    asyncRoute(async (req, res) => {
+      const data = z
+        .object({
+          format: z.literal("folio-notes-v1"),
+          notes: z.array(note).min(1).max(100),
+        })
+        .parse(req.body);
+      const notes = data.notes.map((n) => ({
+        ...n,
+        content: canonicalContent(n.content),
+      }));
+      await repository.importNotes(authenticatedUser(req).id, notes);
+      logger.info(
+        {
+          userId: authenticatedUser(req).id,
+          event: "notes_imported",
+          count: notes.length,
+        },
+        "Notes imported",
+      );
+      res.status(201).json({ count: notes.length });
+    }),
+  );
+  app.post("/api/notes", asyncRoute(requireUser), asyncRoute(save));
+  app.put("/api/notes/:id", asyncRoute(requireUser), asyncRoute(save));
+  app.delete(
+    "/api/notes/:id",
+    asyncRoute(requireUser),
+    asyncRoute(async (req, res) => {
+      const id = idParam.parse(req.params.id);
+      if (!(await repository.deleteNote(authenticatedUser(req).id, id)))
+        return res.status(404).json({ error: "Note not found." });
+      logger.info(
+        {
+          userId: authenticatedUser(req).id,
+          noteId: id,
+          event: "note_trashed",
+        },
+        "Note moved to trash",
+      );
+      res.status(204).end();
+    }),
+  );
   app.use("/api", (_req, res) =>
     res.status(404).json({ error: "Endpoint not found." }),
   );

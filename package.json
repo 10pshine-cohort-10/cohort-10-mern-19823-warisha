@@ -12,14 +12,28 @@
     "build": "npm run build -w client",
     "test": "npm test -w server && npm test -w client",
     "db:setup": "npm run db:setup -w server",
-    "test:mysql": "npm run test:mysql -w server"
+    "test:mysql": "npm run test:mysql -w server",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "concurrently": "^9.2.0"
+    "@types/chai": "^5.2.3",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/jest": "^30.0.0",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/sanitize-html": "^2.16.2",
+    "@types/supertest": "^7.2.1",
+    "concurrently": "^9.2.0",
+    "typescript": "^5.9.3"
   },
   "overrides": {
     "serialize-javascript": "^7.1.4",
-    "glob": "^14.0.4",
-    "minimatch": "^11.0.5"
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.10",
+    "cross-spawn": "^7.1.2",
+    "ws": "^8.23.0"
   }
 }

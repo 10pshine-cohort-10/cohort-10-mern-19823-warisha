@@ -10,6 +10,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
+        /** @param {string} id @returns {string|undefined} */
         manualChunks(id) {
           if (id.includes("node_modules"))
             return /tiptap|prosemirror/.test(id) ? "editor" : "vendor";
