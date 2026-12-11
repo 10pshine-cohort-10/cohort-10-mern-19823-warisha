@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -6,6 +6,7 @@ import { api } from "./api";
 import { useDialog } from "./useDialog";
 import "./styles.css";
 
+/** @param {import("../../types.js").AuthFormProps} props */
 export function AuthForm({ onLogin }) {
   const [register, setRegister] = useState(false),
     [error, setError] = useState(""),
@@ -142,6 +143,7 @@ export function AuthForm({ onLogin }) {
     </main>
   );
 }
+/** @param {import("../../types.js").NoteEditorProps} props */
 function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
   const [title, setTitle] = useState(note?.title || ""),
     [busy, setBusy] = useState(false),
@@ -150,7 +152,7 @@ function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
     [discarding, setDiscarding] = useState(false);
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({ underline: false }),
       Placeholder.configure({ placeholder: "Start with a thought…" }),
     ],
     content: note?.content || "",
@@ -163,6 +165,9 @@ function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
       },
     },
   });
+  useEffect(() => {
+    editor?.setEditable(!busy);
+  }, [editor, busy]);
   function close() {
     if (busy) return;
     if (dirty) setDiscarding(true);
@@ -192,6 +197,7 @@ function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
           content: editor.getHTML(),
         }),
       });
+      if (!result) throw new Error("The server did not return the saved note.");
       onSaved(result.note);
     } catch (err) {
       if (err.status === 401) onSessionExpired();
@@ -230,7 +236,7 @@ function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
           <input
             className="title-input"
             aria-label="Note title"
-            autoFocus
+            disabled={busy}
             required
             maxLength={160}
             value={title}
@@ -245,6 +251,7 @@ function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
               <button
                 type="button"
                 key={type}
+                disabled={busy}
                 aria-label={label}
                 aria-pressed={editor?.isActive(type)}
                 onClick={() => {
@@ -301,6 +308,7 @@ function NoteEditor({ note, onClose, onSaved, onSessionExpired }) {
     </div>
   );
 }
+/** @param {import("../../types.js").DiscardDialogProps} props */
 function DiscardDialog({ onKeep, onDiscard }) {
   const ref = useDialog(onKeep);
   return (
@@ -327,7 +335,8 @@ function DiscardDialog({ onKeep, onDiscard }) {
     </div>
   );
 }
-function DeleteDialog({ note, busy, onCancel, onDelete }) {
+/** @param {import("../../types.js").DeleteDialogProps} props */
+function DeleteDialog({ note, busy, error, onCancel, onDelete }) {
   const ref = useDialog(() => {
     if (!busy) onCancel();
   });
@@ -343,6 +352,11 @@ function DeleteDialog({ note, busy, onCancel, onDelete }) {
       >
         <h2 id="delete-title">Let this note go?</h2>
         <p>“{note.title}” will move to Trash. You can restore it later.</p>
+        {error && (
+          <div className="alert" role="alert">
+            {error}
+          </div>
+        )}
         <div>
           <button className="secondary" onClick={onCancel} disabled={busy}>
             Keep note
@@ -356,21 +370,48 @@ function DeleteDialog({ note, busy, onCancel, onDelete }) {
   );
 }
 export function App() {
-  const [user, setUser] = useState(null),
+  const [user, setUser] = useState(
+      /** @type {import("../../types.js").User|null} */ (null),
+    ),
     [loading, setLoading] = useState(true),
-    [notes, setNotes] = useState([]),
-    [trash, setTrash] = useState([]),
+    [notes, setNotes] = useState(
+      /** @type {import("../../types.js").Note[]} */ ([]),
+    ),
+    [trash, setTrash] = useState(
+      /** @type {import("../../types.js").Note[]} */ ([]),
+    ),
     [transferBusy, setTransferBusy] = useState(false),
     [notesLoading, setNotesLoading] = useState(false),
     [error, setError] = useState(""),
     [query, setQuery] = useState(""),
     [active, setActive] = useState("all"),
-    [editing, setEditing] = useState(undefined),
-    [deleting, setDeleting] = useState(null),
+    [editing, setEditing] = useState(
+      /** @type {import("../../types.js").Note|null|undefined} */ (undefined),
+    ),
+    [deleting, setDeleting] = useState(
+      /** @type {import("../../types.js").Note|null} */ (null),
+    ),
     [deleteBusy, setDeleteBusy] = useState(false),
+    [deleteError, setDeleteError] = useState(""),
     [profile, setProfile] = useState(false),
     [notice, setNotice] = useState("");
+  const sessionGeneration = useRef(0);
+  const loadGeneration = useRef(0);
+  function loginUser(nextUser) {
+    sessionGeneration.current += 1;
+    setUser(nextUser);
+    setNotes([]);
+    setTrash([]);
+    setNotice("");
+    setTransferBusy(false);
+    setDeleteBusy(false);
+    setDeleteError("");
+  }
   function expired() {
+    sessionGeneration.current += 1;
+    setTransferBusy(false);
+    setDeleteBusy(false);
+    setDeleteError("");
     setNotice("");
     setUser(null);
     setNotes([]);
@@ -383,22 +424,37 @@ export function App() {
     setError("Your session ended. Please sign in again.");
   }
   async function loadNotes() {
+    const session = sessionGeneration.current;
+    const request = ++loadGeneration.current;
+    const currentRequest = () =>
+      session === sessionGeneration.current &&
+      request === loadGeneration.current;
     setNotesLoading(true);
     setError("");
     try {
-      const [current,removed] = await Promise.all([api('/notes'),api('/trash')]);
+      const [current, removed] = await Promise.all([
+        api("/notes"),
+        api("/trash"),
+      ]);
+      if (!currentRequest()) return "stale";
       setNotes(current.notes);
       setTrash(removed?.notes || []);
+      return "success";
     } catch (e) {
-      if (e.status === 401) expired();
-      else setError(e.message);
+      if (!currentRequest()) return "stale";
+      if (e.status === 401) {
+        expired();
+        return "expired";
+      }
+      setError(e.message);
+      return "failed";
     } finally {
-      setNotesLoading(false);
+      if (currentRequest()) setNotesLoading(false);
     }
   }
   useEffect(() => {
     api("/auth/me")
-      .then((data) => setUser(data.user))
+      .then((data) => loginUser(data.user))
       .catch((e) => {
         if (e.status !== 401)
           setError(
@@ -413,10 +469,16 @@ export function App() {
   async function logout() {
     try {
       await api("/auth/logout", { method: "POST" });
+      sessionGeneration.current += 1;
+      setEditing(undefined);
+      setDeleting(null);
+      setDeleteError("");
+      setTransferBusy(false);
+      setDeleteBusy(false);
       setNotice("");
       setUser(null);
       setNotes([]);
-    setTrash([]);
+      setTrash([]);
       setProfile(false);
       setQuery("");
       setActive("all");
@@ -426,49 +488,133 @@ export function App() {
     }
   }
   async function remove() {
+    if (!deleting) return;
+    const noteToDelete = deleting;
+    const session = sessionGeneration.current;
+    setDeleteError("");
     setDeleteBusy(true);
     try {
-      await api(`/notes/${deleting.id}`, { method: "DELETE" });
-      setNotes((prev) => prev.filter((n) => n.id !== deleting.id));
-      setTrash((prev) => [deleting,...prev]);
+      await api(`/notes/${noteToDelete.id}`, { method: "DELETE" });
+      if (session !== sessionGeneration.current) return;
+      setNotes((prev) => prev.filter((n) => n.id !== noteToDelete.id));
+      setTrash((prev) => [noteToDelete, ...prev]);
       setDeleting(null);
-      setNotice('Note moved to Trash.');
+      setNotice("Note moved to Trash.");
     } catch (e) {
+      if (session !== sessionGeneration.current) return;
       if (e.status === 401) expired();
-      else setError(e.message);
+      else setDeleteError(e.message);
     } finally {
-      setDeleteBusy(false);
+      if (session === sessionGeneration.current) setDeleteBusy(false);
     }
   }
   async function restore(id) {
+    const session = sessionGeneration.current;
     setTransferBusy(true);
     try {
-      await api('/notes/'+id+'/restore',{method:'POST'});
-      await loadNotes();
-      setNotice('Note restored.');
-    } catch(e) { if(e.status===401) expired(); else setError(e.message); }
-    finally { setTransferBusy(false); }
+      await api("/notes/" + id + "/restore", { method: "POST" });
+      if (session !== sessionGeneration.current) return;
+      const refreshed = await loadNotes();
+      if (
+        session !== sessionGeneration.current ||
+        refreshed === "stale" ||
+        refreshed === "expired"
+      )
+        return;
+      setNotice(
+        refreshed === "success"
+          ? "Note restored."
+          : "Note restored. List refresh failed; use Try again to refresh only.",
+      );
+    } catch (e) {
+      if (session !== sessionGeneration.current) return;
+      if (e.status === 401) expired();
+      else setError(e.message);
+    } finally {
+      if (session === sessionGeneration.current) setTransferBusy(false);
+    }
   }
   function exportNotes() {
-    const text=JSON.stringify({format:'folio-notes-v1',notes:notes.map(({title,content})=>({title,content}))},null,2);
-    if (!notes.length || notes.length>100 || new Blob([text]).size>140000) {
-      setError('A backup supports 1–100 active notes, up to 140 KB. Trash is excluded.'); return;
+    const text = JSON.stringify(
+      {
+        format: "folio-notes-v1",
+        notes: notes.map(({ title, content }) => ({ title, content })),
+      },
+      null,
+      2,
+    );
+    if (
+      !notes.length ||
+      notes.length > 100 ||
+      notes.some((n) => n.content.length > 100000) ||
+      new Blob([text]).size > 140000
+    ) {
+      setError(
+        "A backup supports 1–100 active notes, up to 140 KB. Trash is excluded.",
+      );
+      return;
     }
-    const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
-    const link=document.createElement('a'); link.href=url; link.download='folio-notes-backup.json'; link.click();
-    setTimeout(()=>URL.revokeObjectURL(url),1000);
-    setNotice('Backup downloaded. Store it privately.');
+    const url = URL.createObjectURL(
+      new Blob([text], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "folio-notes-backup.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setNotice("Backup downloaded. Store it privately.");
   }
   async function importNotes(event) {
-    const file=event.target.files?.[0]; event.target.value=''; if(!file)return;
-    setTransferBusy(true); setError('');
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const session = sessionGeneration.current;
+    setTransferBusy(true);
+    setError("");
     try {
-      if(file.size>140000) throw new Error('Choose a Folio JSON backup up to 140 KB.');
-      let data; try { data=JSON.parse(await file.text()); } catch { throw new Error('This file is not valid JSON.'); }
-      const result=await api('/notes/import',{method:'POST',body:JSON.stringify(data)});
-      await loadNotes(); setActive('all'); setProfile(false); setQuery(''); setNotice(result.count+' '+(result.count===1?'note imported as a new copy.':'notes imported as new copies.'));
-    } catch(e) { if(e.status===401)expired(); else setError(e.message); }
-    finally {setTransferBusy(false);}
+      if (file.size > 140000)
+        throw new Error("Choose a Folio JSON backup up to 140 KB.");
+      const text = await file.text();
+      if (session !== sessionGeneration.current) return;
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error("This file is not valid JSON.");
+      }
+      const result = await api("/notes/import", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+      if (session !== sessionGeneration.current) return;
+      const refreshed = await loadNotes();
+      if (
+        session !== sessionGeneration.current ||
+        refreshed === "stale" ||
+        refreshed === "expired"
+      )
+        return;
+      setActive("all");
+      setProfile(false);
+      setQuery("");
+      const message =
+        result.count +
+        " " +
+        (result.count === 1
+          ? "note imported as a new copy."
+          : "notes imported as new copies.");
+      setNotice(
+        refreshed === "success"
+          ? message
+          : message + " List refresh failed; use Try again to refresh only.",
+      );
+    } catch (e) {
+      if (session !== sessionGeneration.current) return;
+      if (e.status === 401) expired();
+      else setError(e.message);
+    } finally {
+      if (session === sessionGeneration.current) setTransferBusy(false);
+    }
   }
   if (loading)
     return (
@@ -484,7 +630,7 @@ export function App() {
             {error}
           </div>
         )}
-        <AuthForm onLogin={setUser} />
+        <AuthForm onLogin={loginUser} />
       </>
     );
   const strip = (html) => {
@@ -529,7 +675,16 @@ export function App() {
         >
           ◷ <span>Recent notes</span>
         </button>
-        <button className={`nav ${active === 'trash' && !profile ? 'selected' : ''}`} onClick={()=>{setActive('trash');setProfile(false);}}>♲ <span>Trash</span><small>{trash.length}</small></button>
+        <button
+          className={`nav ${active === "trash" && !profile ? "selected" : ""}`}
+          onClick={() => {
+            setActive("trash");
+            setProfile(false);
+          }}
+        >
+          ♲ <span>Trash</span>
+          <small>{trash.length}</small>
+        </button>
         <div className="sidebar-note">
           <span>✳</span>
           <p>
@@ -556,7 +711,9 @@ export function App() {
               ? "Profile"
               : active === "recent"
                 ? "Recent notes"
-                : active === "trash" ? "Trash" : "All notes"}
+                : active === "trash"
+                  ? "Trash"
+                  : "All notes"}
           </span>
           <button className="signout" onClick={logout}>
             Sign out ↗
@@ -564,15 +721,34 @@ export function App() {
         </header>
         <section className="content">
           <div className="backup-tools">
-            <button type="button" className="secondary" disabled={transferBusy || notesLoading} onClick={exportNotes}>Export backup</button>
-            <label className="secondary import-control">{transferBusy ? 'Working…' : 'Import backup'}<input type="file" aria-label="Import backup" accept=".json,application/json" disabled={transferBusy || notesLoading} onChange={importNotes}/></label>
-            <small>JSON · 1–100 notes · 140 KB max. Import adds copies; export excludes Trash.</small>
+            <button
+              type="button"
+              className="secondary"
+              disabled={transferBusy || notesLoading}
+              onClick={exportNotes}
+            >
+              Export backup
+            </button>
+            <label className="secondary import-control">
+              {transferBusy ? "Working…" : "Import backup"}
+              <input
+                type="file"
+                aria-label="Import backup"
+                accept=".json,application/json"
+                disabled={transferBusy || notesLoading}
+                onChange={importNotes}
+              />
+            </label>
+            <small>
+              JSON · 1–100 notes · 140 KB max. Import adds copies; export
+              excludes Trash.
+            </small>
           </div>
-              {error && (
-                <div role="alert" className="alert">
-                  {error} <button onClick={loadNotes}>Try again</button>
-                </div>
-              )}
+          {error && (
+            <div role="alert" className="alert">
+              {error} <button onClick={loadNotes}>Try again</button>
+            </div>
+          )}
           {profile ? (
             <>
               <span className="eyebrow">YOUR CORNER</span>
@@ -599,7 +775,9 @@ export function App() {
                   <h1>
                     {active === "recent"
                       ? "Fresh on your mind."
-                      : active === "trash" ? "A second chance for your notes." : "Your thoughts, collected."}
+                      : active === "trash"
+                        ? "A second chance for your notes."
+                        : "Your thoughts, collected."}
                   </h1>
                   <p>A little clarity, one note at a time.</p>
                 </div>
@@ -642,8 +820,16 @@ export function App() {
                         <span>PERSONAL NOTE</span>
                         <button
                           disabled={transferBusy}
-                          aria-label={active === "trash" ? `Restore ${n.title}` : `Delete ${n.title}`}
-                          onClick={() => active === "trash" ? void restore(n.id) : setDeleting(n)}
+                          aria-label={
+                            active === "trash"
+                              ? `Restore ${n.title}`
+                              : `Delete ${n.title}`
+                          }
+                          onClick={() =>
+                            active === "trash"
+                              ? void restore(n.id)
+                              : setDeleting(n)
+                          }
                         >
                           {active === "trash" ? "Restore" : "⌫"}
                         </button>
@@ -676,7 +862,11 @@ export function App() {
                       </footer>
                     </article>
                   ))}
-                  <button className="add-card" hidden={active === "trash"} onClick={() => setEditing(null)}>
+                  <button
+                    className="add-card"
+                    hidden={active === "trash"}
+                    onClick={() => setEditing(null)}
+                  >
                     <span>＋</span>A new note, a fresh start.
                   </button>
                 </div>
@@ -686,14 +876,18 @@ export function App() {
                   <h2>
                     {query
                       ? "No matching thoughts."
-                      : active === "trash" ? "Trash is empty." : "Your next idea starts here."}
+                      : active === "trash"
+                        ? "Trash is empty."
+                        : "Your next idea starts here."}
                   </h2>
                   <p>
                     {query
                       ? "Try a different word or clear your search."
                       : active === "recent"
                         ? "No notes edited in the last seven days."
-                        : active === "trash" ? "Removed notes stay here until you restore them." : "A plan, a reminder, a spark of inspiration. Give it a home."}
+                        : active === "trash"
+                          ? "Removed notes stay here until you restore them."
+                          : "A plan, a reminder, a spark of inspiration. Give it a home."}
                   </p>
                   <button
                     className="primary"
@@ -714,7 +908,13 @@ export function App() {
       {notice && (
         <div className="save-notice">
           <span role="status">✓ {notice}</span>
-          <button type="button" aria-label="Dismiss notification" onClick={() => setNotice("")}>×</button>
+          <button
+            type="button"
+            aria-label="Dismiss notification"
+            onClick={() => setNotice("")}
+          >
+            ×
+          </button>
         </div>
       )}
       {editing !== undefined && (
@@ -740,7 +940,11 @@ export function App() {
         <DeleteDialog
           note={deleting}
           busy={deleteBusy}
-          onCancel={() => setDeleting(null)}
+          error={deleteError}
+          onCancel={() => {
+            setDeleting(null);
+            setDeleteError("");
+          }}
           onDelete={remove}
         />
       )}

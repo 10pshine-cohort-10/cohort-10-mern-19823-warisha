@@ -7,7 +7,7 @@
         "metricKey": "new_coverage",
         "comparator": "LT",
         "errorThreshold": "80",
-        "actualValue": "93.3"
+        "actualValue": "81.8"
       },
       {
         "status": "OK",

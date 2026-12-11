@@ -18,7 +18,7 @@ Node.js 22.12+ (or a supported newer version), npm, MySQL 8+, and Git. MySQL ser
 
 ## Database setup (one time)
 
-Sign into MySQL Workbench as an administrator locally. Choose your own strong password; do not put it in source control.
+Run `npm ci` from the project root first to install the locked dependencies. Then sign into MySQL Workbench as an administrator locally. Choose your own strong password; do not put it in source control.
 
 ```sql
 CREATE DATABASE IF NOT EXISTS shine_notes CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -41,6 +41,7 @@ Open **http://127.0.0.1:5173** (use this hostname consistently). Vite proxies `/
 ## Tests and build
 
 ```sh
+npm run typecheck
 npm test
 npm run test:mysql
 npm run build
@@ -56,7 +57,7 @@ Run tests first to create LCOV reports. Install/run SonarQube Community locally 
 sonar-scanner -Dsonar.host.url=http://localhost:9000
 ```
 
-Supply a locally generated token via the SONAR_TOKEN environment variable; never commit it. The root properties file includes JavaScript analysis and both coverage reports. The actual local analysis on November 9, 2026 passed the configured gate after three fixes: zero open issues and 80.8% overall coverage. See [reports/SONAR-RESULT.md](reports/SONAR-RESULT.md) and its JSON evidence for the exact scope and limitations. The subsequent UI updates has passed tests/build but has not yet been re-scanned by SonarQube.
+Supply a locally generated token via the SONAR_TOKEN environment variable; never commit it. The root properties file includes JavaScript analysis and both coverage reports. The actual local analysis on December 5, 2026 passed the configured quality gate: zero open findings, 81.5% overall coverage and 81.8% new-code coverage. See [reports/SONAR-RESULT.md](reports/SONAR-RESULT.md) and its JSON evidence for scope and limitations.
 
 ## Manual acceptance checklist
 
@@ -99,6 +100,6 @@ Export backup downloads active notes as a plaintext JSON file. Treat it as priva
 
 Pinning, word count and dark mode have not been added. The current green/cream theme remains until the owner selects another theme.
 
-## Development assistance
+## Running later, including after the internship
 
-Developed with AI coding assistance (Codex), with automated and manual verification recorded in VERIFICATION.md. The owner should review and understand the implementation and follow the mentor’s current assistance/disclosure policy.
+This application does not expire with the internship or a SonarQube analysis token. To run it locally after restarting the laptop, start the MySQL service, open this project folder in a terminal and run `npm run dev`, then visit http://127.0.0.1:5173. Keep the terminal open. SonarQube is only needed for analysis, not for app login or saving notes. Preserve your private server/.env and MySQL database; the source ZIP does not include your accounts or notes. A new computer needs the documented database setup and a database backup migration.

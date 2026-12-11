@@ -1,28 +1,15 @@
 # Actual SonarQube result
 
-Analysis completed on November 9, 2026, using local SonarQube Community Build 26.11.0.134175 and official SonarScanner for NPM 5.0.2.
+Verified December 5, 2026 using local SonarQube Community Build 26.11.0.134175 and official SonarScanner for NPM 5.0.2. Project: shine-notes. Profiles: Sonar way core for JavaScript and CSS. Sources: client/src and server/src; tests: client/test and server/test. Both LCOV reports imported.
 
-Project: `shine-notes` / Shine Notes App. Quality profiles: Sonar way core for JavaScript and CSS. Source scope: client/src and server/src; tests: client/test and server/test. Both LCOV reports were imported. Database credentials and .env files are outside the configured scan sources.
+- Server processing succeeded for task 765c71f3-8031-4e14-9799-5b5643e19a60.
+- Quality gate: OK. New-code coverage: 81.8% (threshold 80%). Overall coverage: 81.5%.
+- New violations: 0; open findings: 0. The JSON retains five CLOSED historical findings, not five unresolved issues.
+- Duplication: 0.0%. Bugs, vulnerabilities, code smells and security hotspots: 0 in the configured analysis.
+- Initial December 5 scan failed coverage (78.6%) and flagged a focus comparison. Added failure-path SQL tests and simplified keyboard focus-boundary handling using native :focus matching. Re-ran tests and analysis without reducing the gate or excluding source from coverage.
 
-## Results after fixing first-scan findings
+The scanner recorded base Git revision 07b519e77f45932097d4e603ed92052053898a43 while analyzing the uncommitted local working files. Missing blame warnings reflect uncommitted edits. This result must not be described as a scan of the earlier merged PR.
 
-- Quality gate: **OK**.
-- Open issues: **0**. The issue report retains three historical issues, all CLOSED / FIXED.
-- Bugs: 0; vulnerabilities: 0; code smells: 0; security hotspots: 0, under the configured profiles.
-- Overall coverage reported by SonarQube: **80.8%**.
-- New-code coverage: **93.3%** against an 80% threshold.
-- New violations: 0 against a zero threshold.
-- New duplicated lines: 0.0% against a 3% threshold; overall duplication: 0.0%.
+Evidence: sonar-gate.json, sonar-issues.json and sonar-measures.json. Dependency audit is separate (reports/dependency-audit.json, zero advisories at verification time). No credential is included in these reports.
 
-Fixed rules: two javascript:S9011 findings (explicit submit-button types) and one javascript:S9383 finding (explicitly ignored async load in an effect, with errors handled inside loadNotes).
-
-JSON evidence: sonar-gate.json, sonar-issues.json and sonar-measures.json. A successful upload was followed by successful server-side task processing; the gate was queried afterward. The final Git revision is recorded in VERIFICATION.md.
-
-## Limits
-
-This is not a guarantee that the application is error-free or secure against every attack. Sonar's configured core rules, the test suite and the documented browser checks have limited scope. Dependency analysis was skipped by this local Sonar configuration; npm audit is separate. Five low-severity development dependency findings remained at the latest audit; production audit had zero findings. First-scan gate had no new-code conditions; the post-fix gate above evaluated actual new-code conditions.
-
-Local dashboard (available while the server is running): http://127.0.0.1:9000/dashboard?id=shine-notes
-
-Community Build explicitly warns that its security analysis does not cover critical injection vulnerabilities such as SQL injection/XSS. Zero scan findings must not be interpreted as comprehensive security assurance. Separate ownership, parameterized SQL and HTML-sanitization tests are included.
-
+This is limited static analysis, not a guarantee of zero defects or comprehensive security. Community Build does not cover all critical injection vulnerabilities. Separate owner-isolation, SQL parameter binding and HTML sanitization checks passed. Local dashboard: http://127.0.0.1:9000/dashboard?id=shine-notes while the server runs.

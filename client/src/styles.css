@@ -840,3 +840,5 @@ button, a, input {
 .import-control:focus-within { outline:3px solid #596b55; outline-offset:3px; }
 [hidden] { display:none !important; }
 .note-open:disabled { opacity:1; cursor:default; }
+
+.tiptap:focus-visible { outline: 2px solid #596b55; outline-offset: 3px; border-radius: 3px; }
